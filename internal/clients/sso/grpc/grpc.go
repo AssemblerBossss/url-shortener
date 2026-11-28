@@ -15,8 +15,8 @@ import (
 )
 
 type Client struct {
-	api ssov1.AuthClient
-	log *slog.Logger
+	api  ssov1.AuthClient
+	conn *grpc.ClientConn
 }
 
 func New(
@@ -51,9 +51,13 @@ func New(
 	}
 
 	return &Client{
-		api: ssov1.NewAuthClient(conn),
+		api:  ssov1.NewAuthClient(conn),
+		conn: conn,
 	}, nil
+}
 
+func (c *Client) Close() error {
+	return c.conn.Close()
 }
 
 func InterceptorLogger(l *slog.Logger) grpclog.Logger {

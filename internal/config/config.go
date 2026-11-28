@@ -12,20 +12,24 @@ type Config struct {
 	Env         string `yaml:"env"          env-default:"local"`
 	StoragePath string `yaml:"storage_path"                     env-required:"true"`
 	HTTPServer  `       yaml:"http_server"`
+	SSO         SSO `yaml:"sso"`
 }
 
 type HTTPServer struct {
 	Address     string        `yaml:"address"      env-default:"localhost:8080"`
 	Timeout     time.Duration `yaml:"timeout"      env-default:"4s"`
 	IdleTimeout time.Duration `yaml:"idle_timeout" env-default:"60s"`
-	User        string        `yaml:"user"                                      env-required:"true"`
-	Password    string        `yaml:"password"                                  env-required:"true" env:"HTTP_SERVER_PASSWORD"`
+}
+
+type SSO struct {
+	Address   string `yaml:"address" env:"SSO_ADDR"       env-required:"true"`
+	AppSecret string `yaml:"-"       env:"SSO_APP_SECRET"`
 }
 
 func MustLoad() *Config {
 	configPath := os.Getenv("CONFIG_PATH")
 	if configPath == "" {
-		log.Fatal("CONFIG_PATH is not set")
+		configPath = "config/local.yaml"
 	}
 
 	// check if file exists
@@ -37,6 +41,9 @@ func MustLoad() *Config {
 
 	if err := cleanenv.ReadConfig(configPath, &cfg); err != nil {
 		log.Fatalf("cannot read config: %s", err)
+	}
+	if cfg.SSO.AppSecret == "" {
+		log.Fatal("SSO_APP_SECRET is not set")
 	}
 
 	return &cfg

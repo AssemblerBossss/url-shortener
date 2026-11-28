@@ -3,6 +3,7 @@ package tests
 import (
 	"net/http"
 	"net/url"
+	"os"
 	"testing"
 
 	"github.com/brianvoe/gofakeit/v6"
@@ -19,6 +20,7 @@ const (
 )
 
 func TestURLShortener_HappyPath(t *testing.T) {
+	token := bearerToken(t)
 	u := url.URL{
 		Scheme: "http",
 		Host:   host,
@@ -30,7 +32,7 @@ func TestURLShortener_HappyPath(t *testing.T) {
 			URL:   gofakeit.URL(),
 			Alias: random.NewRandomString(10),
 		}).
-		WithBasicAuth("myuser", "mypass").
+		WithHeader("Authorization", "Bearer "+token).
 		Expect().
 		Status(200).
 		JSON().Object().
@@ -39,6 +41,7 @@ func TestURLShortener_HappyPath(t *testing.T) {
 
 //nolint:funlen
 func TestURLShortener_SaveRedirect(t *testing.T) {
+	token := bearerToken(t)
 	testCases := []struct {
 		name  string
 		url   string
@@ -80,7 +83,7 @@ func TestURLShortener_SaveRedirect(t *testing.T) {
 					URL:   tc.url,
 					Alias: tc.alias,
 				}).
-				WithBasicAuth("myuser", "mypass").
+				WithHeader("Authorization", "Bearer "+token).
 				Expect().Status(http.StatusOK).
 				JSON().Object()
 
@@ -107,6 +110,16 @@ func TestURLShortener_SaveRedirect(t *testing.T) {
 			testRedirect(t, alias, tc.url)
 		})
 	}
+}
+
+func bearerToken(t *testing.T) string {
+	t.Helper()
+
+	token := os.Getenv("URL_SHORTENER_TEST_TOKEN")
+	if token == "" {
+		t.Skip("set URL_SHORTENER_TEST_TOKEN to run tests against a running URL Shortener")
+	}
+	return token
 }
 
 func testRedirect(t *testing.T, alias string, urlToRedirect string) {

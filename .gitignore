@@ -1,4 +1,5 @@
 /storage/storage.db
+/storage.local.db
 .idea/
 *bin*
 

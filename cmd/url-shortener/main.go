@@ -12,9 +12,11 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 	"golang.org/x/exp/slog"
 
+	ssogrpc "url-shortener/internal/clients/sso/grpc"
 	"url-shortener/internal/config"
 	"url-shortener/internal/http-server/handlers/redirect"
 	"url-shortener/internal/http-server/handlers/url/save"
+	"url-shortener/internal/http-server/middleware/auth"
 	mwLogger "url-shortener/internal/http-server/middleware/logger"
 	"url-shortener/internal/lib/logger/handlers/slogpretty"
 	"url-shortener/internal/lib/logger/sl"
@@ -45,6 +47,13 @@ func main() {
 		os.Exit(1)
 	}
 
+	ssoClient, err := ssogrpc.New(context.Background(), log, cfg.SSO.Address, 1*time.Second, 2)
+	if err != nil {
+		log.Error("failed to init SSO client", sl.Err(err))
+		os.Exit(1)
+	}
+	defer ssoClient.Close()
+
 	router := chi.NewRouter()
 
 	router.Use(middleware.RequestID)
@@ -54,9 +63,7 @@ func main() {
 	router.Use(middleware.URLFormat)
 
 	router.Route("/url", func(r chi.Router) {
-		r.Use(middleware.BasicAuth("url-shortener", map[string]string{
-			cfg.HTTPServer.User: cfg.HTTPServer.Password,
-		}))
+		r.Use(auth.New(log, cfg.SSO.AppSecret, ssoClient), auth.RequireUser)
 
 		r.Post("/", save.New(log, storage))
 		// TODO: add DELETE /url/{id}

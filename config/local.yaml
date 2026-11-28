@@ -1,0 +1,6 @@
+env: "local"
+storage_path: "./storage.local.db"
+http_server:
+  address: "127.0.0.1:8082"
+sso:
+  address: "127.0.0.1:44044"

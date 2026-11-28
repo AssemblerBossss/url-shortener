@@ -53,12 +53,16 @@ jobs:
           echo "Listing deployment folder contents:"
           ls -la ${{ github.workspace }}/deployment
       - name: Create environment file on server
+        env:
+          SSO_ADDR: ${{ vars.SSO_ADDR }}
+          SSO_APP_SECRET: ${{ secrets.SSO_APP_SECRET }}
         run: |
-          ssh -i deploy_key.pem -o StrictHostKeyChecking=no ${{ env.HOST }} "\
-          touch ${{ env.ENV_FILE_PATH }} && \
-          chmod 600 ${{ env.ENV_FILE_PATH }} && \
-          echo 'CONFIG_PATH=${{ env.CONFIG_PATH }}' > ${{ env.ENV_FILE_PATH }} && \
-          echo 'HTTP_SERVER_PASSWORD=${{ secrets.AUTH_PASS }}' >> ${{ env.ENV_FILE_PATH }}"
+          : "${SSO_ADDR:?set the SSO_ADDR repository variable}"
+          : "${SSO_APP_SECRET:?set the SSO_APP_SECRET repository secret}"
+          sso_app_secret=${SSO_APP_SECRET//\\/\\\\}
+          sso_app_secret=${sso_app_secret//\"/\\\"}
+          printf 'CONFIG_PATH=%s\nSSO_ADDR=%s\nSSO_APP_SECRET="%s"\n' "$CONFIG_PATH" "$SSO_ADDR" "$sso_app_secret" |
+            ssh -i deploy_key.pem -o StrictHostKeyChecking=no "$HOST" "umask 077 && tmp=\$(mktemp '$ENV_FILE_PATH.XXXXXX') && cat > \"\$tmp\" && mv -f \"\$tmp\" '$ENV_FILE_PATH'"
       - name: Copy systemd service file
         run: |
           scp -i deploy_key.pem -o StrictHostKeyChecking=no ${{ github.workspace }}/deployment/url-shortener.service ${{ env.HOST }}:/tmp/url-shortener.service
